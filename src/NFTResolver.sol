@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {
-    ENSV2,
+    ENSV2_MAINNET,
     IRegistry,
     LibResolution,
     LibIntrospection,
@@ -83,16 +83,12 @@ contract NFTResolver is Ownable, IERC165, IExtendedResolver {
     uint256 internal constant UNWRAP_GAS_LIMIT = 100_000;
 
     /// @notice The ENSv2 root registry, used to find primary names.
-    ///         Null disables `text("name")`.
-    IRegistry public immutable ROOT;
+    IRegistry public constant ROOT = ENSV2_MAINNET;
 
     /// @notice The NFT registered for a labelhash.
     mapping(bytes32 labelHash => address nft) public nfts;
 
-    /// @param root The ENSv2 root registry, or null for the default on this chain.
-    constructor(IRegistry root) Ownable(msg.sender) {
-        ROOT = address(root) == address(0) ? ENSV2() : root;
-    }
+    constructor() Ownable(msg.sender) {}
 
     /// @inheritdoc IERC165
     function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
@@ -240,7 +236,7 @@ contract NFTResolver is Ownable, IERC165, IExtendedResolver {
 
     /// @notice Get the verified primary name of `account`, or empty if none.
     function primaryNameOf(address account) public view returns (string memory name) {
-        if (address(ROOT) == address(0) || account == address(0)) return "";
+        if (account == address(0)) return "";
         bytes memory dns = abi.encodePacked(uint8(40), _toHex(account), "\x04addr\x07reverse\x00");
         (, address resolver, bytes32 node,) = LibResolution.findResolver(ROOT, dns, 0);
         name = _decodeString(_resolveWith(resolver, dns, abi.encodeCall(INameResolver.name, (node))));

@@ -3,7 +3,6 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {
-    IRegistry,
     NameCoder,
     IERC165,
     IExtendedResolver,
@@ -24,7 +23,7 @@ contract NFTResolverTest is Test {
     address constant HOLDER = address(0x1234);
 
     function setUp() external {
-        resolver = new NFTResolver(IRegistry(address(0)));
+        resolver = new NFTResolver();
         chonks = new MockERC721("Chonk Society");
         resolver.setNFT("chonks", address(chonks));
         chonks.mint(HOLDER, 123);
@@ -412,9 +411,9 @@ contract NFTResolverTest is Test {
         assertEq(_text("nope.eth", "description"), "");
     }
 
-    function test_text_nameWithoutRoot() external view {
-        assertEq(address(resolver.ROOT()), address(0));
-        assertEq(_text("chonks123.eth", "name"), "");
+    /// @dev No holder, so the registry is never called (there is none on this chain).
+    function test_text_name_noHolder() external view {
+        assertEq(_text("chonks999.eth", "name"), "");
     }
 
     function test_text_unknownKey() external view {
@@ -444,8 +443,6 @@ contract NFTResolverTest is Test {
 }
 
 contract InternalTest is Test, NFTResolver {
-    constructor() NFTResolver(IRegistry(address(0))) {}
-
     function _assertLabels(string memory name, string memory label, bool hasToken, uint256 token) internal pure {
         bytes memory dns = NameCoder.encode(name);
         (bytes32 labelHash_, bool hasToken_, uint256 token_) = _parseLabels(dns, NameCoder.labelOffsets(dns, 0));

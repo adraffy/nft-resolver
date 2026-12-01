@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
-import {IRegistry, ENSV2_MAINNET, NameCoder, IAddrResolver, ITextResolver} from "ens-std/ENS.sol";
+import {NameCoder, IAddrResolver, ITextResolver} from "ens-std/ENS.sol";
 import {NFTResolver, ICryptoPunks, ICryptoPunksData} from "../src/NFTResolver.sol";
 
 /// @dev The mainnet deployment: 0x56942dd93A6778F4331994A1e5b2f59613DE1387
@@ -29,7 +29,7 @@ contract NFTResolverForkTest is Test {
             return;
         }
         vm.createSelectFork(url);
-        resolver = new NFTResolver(IRegistry(address(0)));
+        resolver = new NFTResolver();
         string memory json = vm.readFile("registrations.json");
         labels = vm.parseJsonKeys(json, "$");
         for (uint256 i; i < labels.length; ++i) {
@@ -45,10 +45,6 @@ contract NFTResolverForkTest is Test {
     function _text(string memory name, string memory key) internal view returns (string memory) {
         return
             abi.decode(resolver.resolve(NameCoder.encode(name), abi.encodeCall(ITextResolver.text, (0, key))), (string));
-    }
-
-    function test_root() external view {
-        assertEq(address(resolver.ROOT()), address(ENSV2_MAINNET));
     }
 
     function test_registrations_matchLegacy() external view {
