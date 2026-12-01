@@ -1,0 +1,15 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+solc = "0.8.30"
+evm_version = "prague"
+optimizer = true
+optimizer_runs = 10_000
+fs_permissions = [{ access = "read", path = "./registrations.json" }]
+
+[fmt]
+line_length = 120
+
+[lint]
+exclude_lints = ["unsafe-typecast", "calls-loop", "require-revert-in-loop", "uninitialized-local", "divide-before-multiply"]
