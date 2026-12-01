@@ -12,7 +12,7 @@ The owner registers an NFT collection under a label, e.g. `chonks`. The rest of 
 | `123.chonks.*` | holder of token #123 |
 | `chonks123.*` | holder of token #123 |
 | `chonks-123.*` | holder of token #123 |
-| `<unregistered>.eth` (any 2LD) | this resolver |
+| any other 2LD, e.g. `nft.eth`, `nope123.eth` | this resolver |
 
 | Record | Value |
 | --- | --- |
@@ -23,7 +23,7 @@ The owner registers an NFT collection under a label, e.g. `chonks`. The rest of 
 | `text("name")` | primary name of the holder (or collection), verified forward, resolved through the ENSv2 root |
 | `contenthash()` | empty |
 
-Other profiles revert `UnsupportedResolverProfile(bytes4)`. `resolve(name, multicall([...]))` is supported ([ERC-7996](https://eips.ethereum.org/EIPS/eip-7996) `RESOLVE_MULTICALL`).
+Other profiles revert `UnsupportedResolverProfile(bytes4)`.
 
 ### Holders
 

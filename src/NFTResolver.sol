@@ -8,15 +8,12 @@ import {
     LibIntrospection,
     NameCoder,
     IERC165,
-    IERC7996,
     IExtendedResolver,
-    IMulticallable,
     IAddrResolver,
     IAddressResolver,
     ITextResolver,
     IContentHashResolver,
-    INameResolver,
-    ResolverFeatures
+    INameResolver
 } from "ens-std/ENS.sol";
 import {Ownable} from "./Ownable.sol";
 
@@ -49,7 +46,7 @@ interface ICryptoPunksData {
 ///         * `chonks123.*`    → the holder of token #123
 ///         * `chonks-123.*`   → the holder of token #123
 ///
-///         An unregistered 2LD (eg. `nft.eth`) resolves to this contract.
+///         Any other 2LD (eg. `nft.eth`) resolves to this contract.
 ///
 ///         Records:
 ///         * `addr()` / `addr(60)` → the collection, holder, or this contract (see above)
@@ -57,7 +54,7 @@ interface ICryptoPunksData {
 ///         * `text("url")`         → `tokenURI()` of the token
 ///         * `text("description")` → `name()` of the collection
 ///         * `text("name")`        → verified primary name of the holder (or collection)
-contract NFTResolver is Ownable, IERC165, IERC7996, IExtendedResolver {
+contract NFTResolver is Ownable, IERC165, IExtendedResolver {
     /// @notice `label` now resolves to `nft`.
     ///         `nft` is null if the label was unregistered.
     event NFTRegistered(address indexed nft, string label);
@@ -100,12 +97,7 @@ contract NFTResolver is Ownable, IERC165, IERC7996, IExtendedResolver {
     /// @inheritdoc IERC165
     function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
         return interfaceId == type(IERC165).interfaceId || interfaceId == type(IExtendedResolver).interfaceId
-            || interfaceId == type(IERC7996).interfaceId || interfaceId == EIP173_INTERFACE_ID;
-    }
-
-    /// @inheritdoc IERC7996
-    function supportsFeature(bytes4 featureId) external pure returns (bool) {
-        return featureId == ResolverFeatures.RESOLVE_MULTICALL;
+            || interfaceId == EIP173_INTERFACE_ID;
     }
 
     ////////////////////////////////////////////////////////////////////////
@@ -152,35 +144,45 @@ contract NFTResolver is Ownable, IERC165, IERC7996, IExtendedResolver {
     // Resolution
     ////////////////////////////////////////////////////////////////////////
 
-    /// @notice Parse a DNS-encoded name.
+    /// @notice Parse a DNS-encoded name into a registered NFT and optional token.
     ///
-    ///         * `chonks.eth`     → `(labelhash("chonks"), false, 0, 2)`
-    ///         * `123.chonks.eth` → `(labelhash("chonks"), true, 123, 3)`
-    ///         * `chonks123.eth`  → `(labelhash("chonks"), true, 123, 2)`
-    ///         * `chonks-123.eth` → `(labelhash("chonks"), true, 123, 2)`
+    ///         * `chonks.eth`     → `(chonks, false, 0, false)`
+    ///         * `123.chonks.eth` → `(chonks, true, 123, false)`
+    ///         * `chonks123.eth`  → `(chonks, true, 123, false)`
+    ///         * `chonks-123.eth` → `(chonks, true, 123, false)`
+    ///         * `nope.eth`       → `(0, false, 0, true)`
+    ///         * `nope.nft.eth`   → `(0, false, 0, false)`
     ///
     ///         Reverts `DNSDecodingFailed` if the name is malformed.
     ///
     /// @param name The DNS-encoded name.
     ///
-    /// @return labelHash The labelhash of the collection label, or null if none.
+    /// @return nft The registered NFT, or null if not found.
     /// @return hasToken True if the name contains a token.
     /// @return token The token ID.
-    /// @return labelCount The number of labels in the name.
-    function parseName(bytes memory name)
-        public
-        pure
-        returns (bytes32 labelHash, bool hasToken, uint256 token, uint256 labelCount)
-    {
+    /// @return isSelf True if no NFT was found and the name is a 2LD.
+    function parseName(bytes memory name) public view returns (address nft, bool hasToken, uint256 token, bool isSelf) {
         uint256[] memory v = NameCoder.labelOffsets(name, 0); // validates
-        labelCount = v.length;
-        if (labelCount == 0) return (labelHash, hasToken, token, labelCount);
+        if (v.length > 0) {
+            bytes32 labelHash;
+            (labelHash, hasToken, token) = _parseLabels(name, v);
+            nft = nfts[labelHash];
+        }
+        if (nft == address(0)) return (nft, false, 0, v.length == 2);
+    }
+
+    /// @dev Find the collection labelhash and optional token of a validated name with at least one label.
+    function _parseLabels(bytes memory name, uint256[] memory v)
+        internal
+        pure
+        returns (bytes32 labelHash, bool hasToken, uint256 token)
+    {
         uint256 start = v[0] + 1;
         uint256 end = start + uint8(name[v[0]]);
         (hasToken, token) = _parseNumber(name, start, end);
         if (hasToken) {
             // <token>.<label>.*
-            if (labelCount == 1) return (labelHash, hasToken, token, labelCount);
+            if (v.length == 1) return (labelHash, hasToken, token);
             start = v[1] + 1;
             end = start + uint8(name[v[1]]);
         } else {
@@ -252,23 +254,13 @@ contract NFTResolver is Ownable, IERC165, IERC7996, IExtendedResolver {
 
     /// @inheritdoc IExtendedResolver
     function resolve(bytes calldata name, bytes calldata data) external view returns (bytes memory) {
+        (address nft, bool hasToken, uint256 token, bool isSelf) = parseName(name);
         bytes4 selector = bytes4(data);
-        if (selector == IMulticallable.multicall.selector) {
-            bytes[] memory calls = abi.decode(data[4:], (bytes[]));
-            for (uint256 i; i < calls.length; ++i) {
-                (bool ok, bytes memory v) =
-                    address(this).staticcall(abi.encodeCall(IExtendedResolver.resolve, (name, calls[i])));
-                calls[i] = ok ? abi.decode(v, (bytes)) : v; // failures are revert data
-            }
-            return abi.encode(calls);
-        }
-        (bytes32 labelHash, bool hasToken, uint256 token, uint256 labelCount) = parseName(name);
-        address nft = nfts[labelHash];
         if (selector == IAddrResolver.addr.selector) {
-            return abi.encode(_resolveAddress(nft, hasToken, token, labelCount));
+            return abi.encode(_resolveAddress(nft, hasToken, token, isSelf));
         } else if (selector == IAddressResolver.addr.selector) {
             (, uint256 coinType) = abi.decode(data[4:], (bytes32, uint256));
-            address a = coinType == 60 ? _resolveAddress(nft, hasToken, token, labelCount) : address(0);
+            address a = coinType == 60 ? _resolveAddress(nft, hasToken, token, isSelf) : address(0);
             return abi.encode(a == address(0) ? new bytes(0) : abi.encodePacked(a));
         } else if (selector == ITextResolver.text.selector) {
             (, string memory key) = abi.decode(data[4:], (bytes32, string));
@@ -279,21 +271,11 @@ contract NFTResolver is Ownable, IERC165, IERC7996, IExtendedResolver {
         revert UnsupportedResolverProfile(selector);
     }
 
-    function _resolveAddress(address nft, bool hasToken, uint256 token, uint256 labelCount)
-        internal
-        view
-        returns (address)
-    {
-        if (hasToken) {
-            (, address holder) = holderOf(nft, token);
-            return holder;
-        } else if (nft != address(0)) {
-            return nft;
-        } else if (labelCount == 2) {
-            return address(this);
-        } else {
-            return address(0);
-        }
+    function _resolveAddress(address nft, bool hasToken, uint256 token, bool isSelf) internal view returns (address) {
+        if (isSelf) return address(this);
+        if (!hasToken) return nft;
+        (, address holder) = holderOf(nft, token);
+        return holder;
     }
 
     function _resolveText(address nft, bool hasToken, uint256 token, bytes32 keyHash)

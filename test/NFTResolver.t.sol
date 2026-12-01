@@ -6,15 +6,12 @@ import {
     IRegistry,
     NameCoder,
     IERC165,
-    IERC7996,
     IExtendedResolver,
-    IMulticallable,
     IAddrResolver,
     IAddressResolver,
     ITextResolver,
     IContentHashResolver,
-    INameResolver,
-    ResolverFeatures
+    INameResolver
 } from "ens-std/ENS.sol";
 import {NFTResolver} from "../src/NFTResolver.sol";
 import {Ownable} from "../src/Ownable.sol";
@@ -51,14 +48,6 @@ contract NFTResolverTest is Test {
 
     function _text(string memory name, string memory key) internal view returns (string memory) {
         return abi.decode(_resolve(name, abi.encodeCall(ITextResolver.text, (bytes32(0), key))), (string));
-    }
-
-    function _parse(string memory name)
-        internal
-        view
-        returns (bytes32 labelHash, bool hasToken, uint256 token, uint256 labelCount)
-    {
-        return resolver.parseName(NameCoder.encode(name));
     }
 
     ////////////////////////////////////////////////////////////////////////
@@ -103,15 +92,9 @@ contract NFTResolverTest is Test {
     function test_supportsInterface() external view {
         assertTrue(resolver.supportsInterface(type(IERC165).interfaceId));
         assertTrue(resolver.supportsInterface(type(IExtendedResolver).interfaceId));
-        assertTrue(resolver.supportsInterface(type(IERC7996).interfaceId));
         assertTrue(resolver.supportsInterface(0x7f5828d0)); // EIP-173
         assertFalse(resolver.supportsInterface(0xffffffff));
         assertFalse(resolver.supportsInterface(type(IAddrResolver).interfaceId));
-    }
-
-    function test_supportsFeature() external view {
-        assertTrue(resolver.supportsFeature(ResolverFeatures.RESOLVE_MULTICALL));
-        assertFalse(resolver.supportsFeature(ResolverFeatures.SINGULAR));
     }
 
     ////////////////////////////////////////////////////////////////////////
@@ -192,61 +175,36 @@ contract NFTResolverTest is Test {
     // Parsing
     ////////////////////////////////////////////////////////////////////////
 
-    function _assertParse(string memory name, string memory label, bool hasToken, uint256 token, uint256 labelCount)
-        internal
-        view
-    {
-        (bytes32 labelHash_, bool hasToken_, uint256 token_, uint256 labelCount_) = _parse(name);
-        assertEq(labelHash_, keccak256(bytes(label)), string.concat(name, ": label"));
+    function _assertParse(string memory name, address nft, bool hasToken, uint256 token, bool isSelf) internal view {
+        (address nft_, bool hasToken_, uint256 token_, bool isSelf_) = resolver.parseName(NameCoder.encode(name));
+        assertEq(nft_, nft, string.concat(name, ": nft"));
         assertEq(hasToken_, hasToken, string.concat(name, ": hasToken"));
         assertEq(token_, token, string.concat(name, ": token"));
-        assertEq(labelCount_, labelCount, string.concat(name, ": labelCount"));
+        assertEq(isSelf_, isSelf, string.concat(name, ": isSelf"));
     }
 
     function test_parseName() external view {
-        _assertParse("chonks.eth", "chonks", false, 0, 2);
-        _assertParse("chonks.nft.eth", "chonks", false, 0, 3);
-        _assertParse("123.chonks.eth", "chonks", true, 123, 3);
-        _assertParse("chonks123.eth", "chonks", true, 123, 2);
-        _assertParse("chonks-123.eth", "chonks", true, 123, 2);
-        _assertParse("chonks--123.eth", "chonks-", true, 123, 2);
-        _assertParse("0.chonks", "chonks", true, 0, 2);
-        _assertParse("chonks0", "chonks", true, 0, 1);
-        _assertParse("chonks007.eth", "chonks", true, 7, 2);
-        _assertParse("0xmons.eth", "0xmons", false, 0, 2);
-        _assertParse("0xmons1.eth", "0xmons", true, 1, 2);
-        _assertParse("a1b2.eth", "a1b", true, 2, 2);
-        _assertParse("-5.eth", "", true, 5, 2);
-        _assertParse("1.2.eth", "2", true, 1, 3);
-        _assertParse(
-            "115792089237316195423570985008687907853269984665640564039457584007913129639935.chonks",
-            "chonks",
-            true,
-            type(uint256).max,
-            2
-        );
+        _assertParse("chonks.eth", address(chonks), false, 0, false);
+        _assertParse("chonks.nft.eth", address(chonks), false, 0, false);
+        _assertParse("chonks", address(chonks), false, 0, false);
+        _assertParse("123.chonks.eth", address(chonks), true, 123, false);
+        _assertParse("chonks123.eth", address(chonks), true, 123, false);
+        _assertParse("chonks-123.eth", address(chonks), true, 123, false);
     }
 
-    function test_parseName_root() external view {
-        (bytes32 labelHash, bool hasToken,, uint256 labelCount) = resolver.parseName(hex"00");
-        assertEq(labelHash, bytes32(0));
+    function test_parseName_unregistered() external view {
+        _assertParse("nope.eth", address(0), false, 0, true);
+        _assertParse("nope123.eth", address(0), false, 0, true);
+        _assertParse("123.eth", address(0), false, 0, true);
+        _assertParse("nope.nft.eth", address(0), false, 0, false);
+        _assertParse("123.nope.eth", address(0), false, 0, false);
+        _assertParse("123", address(0), false, 0, false);
+        _assertParse("eth", address(0), false, 0, false);
+        _assertParse("a.b.c.d", address(0), false, 0, false);
+        (address nft, bool hasToken,, bool isSelf) = resolver.parseName(hex"00");
+        assertEq(nft, address(0));
         assertFalse(hasToken);
-        assertEq(labelCount, 0);
-    }
-
-    function test_parseName_tokenWithoutLabel() external view {
-        (bytes32 labelHash, bool hasToken, uint256 token, uint256 labelCount) = _parse("123");
-        assertEq(labelHash, bytes32(0));
-        assertTrue(hasToken);
-        assertEq(token, 123);
-        assertEq(labelCount, 1);
-    }
-
-    function test_parseName_overflow() external view {
-        // uint256.max + 1 is not a token
-        string memory big = "115792089237316195423570985008687907853269984665640564039457584007913129639936";
-        _assertParse(string.concat(big, ".chonks"), big, false, 0, 2);
-        _assertParse(string.concat("chonks", big, ".eth"), string.concat("chonks", big), false, 0, 2);
+        assertFalse(isSelf);
     }
 
     function test_parseName_malformed() external {
@@ -277,14 +235,15 @@ contract NFTResolverTest is Test {
         assertEq(_addr("nft.eth"), address(resolver));
         assertEq(_addr("nft.eth", 60), abi.encodePacked(address(resolver)));
         assertEq(_addr("nft.box"), address(resolver));
+        assertEq(_addr("nft123.eth"), address(resolver));
+        assertEq(_addr("123.eth"), address(resolver));
     }
 
     function test_addr_unregistered() external view {
         assertEq(_addr("eth"), address(0));
         assertEq(_addr("nope.nft.eth"), address(0));
         assertEq(_addr("123.nope.eth"), address(0));
-        assertEq(_addr("nope123.eth"), address(0));
-        assertEq(_addr("123.eth"), address(0));
+        assertEq(_addr("nope123.nft.eth"), address(0));
         assertEq(_addr("nope.eth", 0), "");
         assertEq(_addr("nope.nft.eth", 60), "");
     }
@@ -478,32 +437,60 @@ contract NFTResolverTest is Test {
         _resolve("chonks.eth", data);
     }
 
-    function test_multicall() external view {
-        bytes[] memory calls = new bytes[](4);
-        calls[0] = abi.encodeCall(IAddrResolver.addr, (bytes32(0)));
-        calls[1] = abi.encodeCall(IAddressResolver.addr, (bytes32(0), 60));
-        calls[2] = abi.encodeCall(ITextResolver.text, (bytes32(0), "url"));
-        calls[3] = abi.encodeCall(INameResolver.name, (bytes32(0)));
-        bytes[] memory results =
-            abi.decode(_resolve("chonks123.eth", abi.encodeCall(IMulticallable.multicall, (calls))), (bytes[]));
-        assertEq(results.length, 4);
-        assertEq(abi.decode(results[0], (address)), HOLDER);
-        assertEq(abi.decode(results[1], (bytes)), abi.encodePacked(HOLDER));
-        assertEq(abi.decode(results[2], (string)), "https://example.com/123");
-        assertEq(
-            results[3],
-            abi.encodeWithSelector(NFTResolver.UnsupportedResolverProfile.selector, INameResolver.name.selector)
-        );
-    }
-
     function test_resolve_malformedName() external {
         vm.expectRevert(abi.encodeWithSelector(NameCoder.DNSDecodingFailed.selector, hex"03616263"));
         resolver.resolve(hex"03616263", abi.encodeCall(IAddrResolver.addr, (bytes32(0))));
     }
 }
 
-contract Base64Test is Test, NFTResolver {
+contract InternalTest is Test, NFTResolver {
     constructor() NFTResolver(IRegistry(address(0))) {}
+
+    function _assertLabels(string memory name, string memory label, bool hasToken, uint256 token) internal pure {
+        bytes memory dns = NameCoder.encode(name);
+        (bytes32 labelHash_, bool hasToken_, uint256 token_) = _parseLabels(dns, NameCoder.labelOffsets(dns, 0));
+        assertEq(labelHash_, keccak256(bytes(label)), string.concat(name, ": label"));
+        assertEq(hasToken_, hasToken, string.concat(name, ": hasToken"));
+        assertEq(token_, token, string.concat(name, ": token"));
+    }
+
+    function test_parseLabels() external pure {
+        _assertLabels("chonks.eth", "chonks", false, 0);
+        _assertLabels("chonks.nft.eth", "chonks", false, 0);
+        _assertLabels("123.chonks.eth", "chonks", true, 123);
+        _assertLabels("chonks123.eth", "chonks", true, 123);
+        _assertLabels("chonks-123.eth", "chonks", true, 123);
+        _assertLabels("chonks--123.eth", "chonks-", true, 123);
+        _assertLabels("0.chonks", "chonks", true, 0);
+        _assertLabels("chonks0", "chonks", true, 0);
+        _assertLabels("chonks007.eth", "chonks", true, 7);
+        _assertLabels("0xmons.eth", "0xmons", false, 0);
+        _assertLabels("0xmons1.eth", "0xmons", true, 1);
+        _assertLabels("a1b2.eth", "a1b", true, 2);
+        _assertLabels("-5.eth", "", true, 5);
+        _assertLabels("1.2.eth", "2", true, 1);
+        _assertLabels(
+            "115792089237316195423570985008687907853269984665640564039457584007913129639935.chonks",
+            "chonks",
+            true,
+            type(uint256).max
+        );
+    }
+
+    function test_parseLabels_tokenWithoutLabel() external pure {
+        bytes memory dns = NameCoder.encode("123");
+        (bytes32 labelHash, bool hasToken, uint256 token) = _parseLabels(dns, NameCoder.labelOffsets(dns, 0));
+        assertEq(labelHash, bytes32(0));
+        assertTrue(hasToken);
+        assertEq(token, 123);
+    }
+
+    function test_parseLabels_overflow() external pure {
+        // uint256.max + 1 is not a token
+        string memory big = "115792089237316195423570985008687907853269984665640564039457584007913129639936";
+        _assertLabels(string.concat(big, ".chonks"), big, false, 0);
+        _assertLabels(string.concat("chonks", big, ".eth"), string.concat("chonks", big), false, 0);
+    }
 
     function test_base64() external pure {
         assertEq(_base64("", 0), "");
