@@ -3,7 +3,6 @@
 On-chain ENS [Wildcard](https://docs.ens.domains/ensip/10) NFT Owner-tracking Resolver Contract
 
 Mainnet Deployment: [`0x777d6040BF55F18e1d3A18E17AACF1f9c23a4ee7`](https://etherscan.io/address/0x777d6040BF55F18e1d3A18E17AACF1f9c23a4ee7) ⭐️ — [v1](./deployments/1/NFTResolver/v1.json)
-* Deployment Gas: [2.05m](https://etherscan.io/tx/0xcfd925af482e1f0286fd20ae2162c1f808c7f167adbd84e4669d739847525f9e)
 
 The owner registers an NFT collection under a label, e.g. `chonks`. The rest of the name is ignored, so any name can use this resolver:
 
