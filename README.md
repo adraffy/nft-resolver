@@ -4,6 +4,9 @@ On-chain ENS [Wildcard](https://docs.ens.domains/ensip/10) NFT Owner-tracking Re
 
 ## [NFTResolver.sol](./src/NFTResolver.sol)
 
+Mainnet Deployment: [`0x777d6040BF55F18e1d3A18E17AACF1f9c23a4ee7`](https://etherscan.io/address/0x777d6040BF55F18e1d3A18E17AACF1f9c23a4ee7) ⭐️ — [v1](./deployments/1/NFTResolver/v1.json)
+* Deployment Gas: [2.05m](https://etherscan.io/tx/0xcfd925af482e1f0286fd20ae2162c1f808c7f167adbd84e4669d739847525f9e)
+
 The owner registers an NFT collection under a label, e.g. `chonks`. The rest of the name is ignored, so any name can use this resolver:
 
 | Name | Resolves to |
@@ -37,11 +40,11 @@ Other profiles revert `UnsupportedResolverProfile(bytes4)`.
 * `nftOf(label)`, `nfts(labelhash)`
 * Ownership is [EIP-173](https://eips.ethereum.org/EIPS/eip-173): `owner()`, `transferOwnership()`.
 
-## Mainnet Deployment (legacy)
+## Legacy Deployment
 
 [0x56942dd93A6778F4331994A1e5b2f59613DE1387](https://etherscan.io/address/0x56942dd93a6778f4331994a1e5b2f59613de1387) — [Additional Information](https://discuss.ens.domains/t/nftresolver-on-chain-wildcard-nft-owner-tracking-resolver/17073)
 
-### Known Bugs (fixed here)
+### Known Bugs (fixed in v1)
 
 1. `2023-05-29` — if a name matches an NFT registration and the name uses this resolver directly, e.g. `chonks` &rarr; `0xE68d1aEeE2C17E43A955103DaB5E341eE439f55c` for `chonks.eth`, `addr()` [incorrectly returns the address of the resolver itself](https://twitter.com/adraffy/status/1663313066866651136) instead of the NFT.
 1. `while (owner.code.length > 0)` tries to unwrap every holder with code. For an EIP-7702 account whose delegate answers `ownerOf()` with itself, the loop never ends and resolution runs out of gas. An `ownerOf()` that returns junk or consumes all gas also breaks resolution.
@@ -50,7 +53,7 @@ Other profiles revert `UnsupportedResolverProfile(bytes4)`.
 
 ### Registrations
 
-Extracted from `NFTRegistered` events. Also in [registrations.json](./registrations.json).
+Extracted from the legacy `NFTRegistered` events and registered on v1. Also in [registrations.json](./registrations.json).
 
 | Label | Collection | Address |
 | --- | --- | --- |
