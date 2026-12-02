@@ -10,11 +10,12 @@ import {
     IAddressResolver,
     ITextResolver,
     IContentHashResolver,
+    UNIVERSAL_RESOLVER,
     INameResolver
 } from "ens-std/ENS.sol";
 import {NFTResolver} from "../src/NFTResolver.sol";
 import {Ownable} from "../src/Ownable.sol";
-import {MockERC721, SelfOwner, GasBurner, Silent, Junk} from "./mocks.sol";
+import {MockERC721, SelfOwner, GasBurner, Silent, Junk, MockUniversalResolver} from "./mocks.sol";
 
 contract NFTResolverTest is Test {
     NFTResolver resolver;
@@ -416,6 +417,24 @@ contract NFTResolverTest is Test {
         assertEq(_text("chonks999.eth", "name"), "");
     }
 
+    function test_text_name() external {
+        MockUniversalResolver ur = new MockUniversalResolver(HOLDER, "holder.eth");
+        vm.etch(address(UNIVERSAL_RESOLVER), address(ur).code);
+        // `primary` is a short storage string: copy its slot
+        vm.store(address(UNIVERSAL_RESOLVER), 0, vm.load(address(ur), 0));
+        assertEq(resolver.primaryNameOf(HOLDER), "holder.eth");
+        assertEq(_text("chonks123.eth", "name"), "holder.eth");
+        assertEq(_text("123.chonks.eth", "name"), "holder.eth");
+        assertEq(_text("chonks.eth", "name"), ""); // collection has no name
+        assertEq(resolver.primaryNameOf(address(0xbad)), ""); // reverts are empty
+    }
+
+    function test_text_name_noUniversalResolver() external view {
+        assertEq(address(UNIVERSAL_RESOLVER).code.length, 0);
+        assertEq(resolver.primaryNameOf(HOLDER), "");
+        assertEq(_text("chonks123.eth", "name"), "");
+    }
+
     function test_text_unknownKey() external view {
         assertEq(_text("chonks123.eth", "com.twitter"), "");
     }
@@ -424,8 +443,13 @@ contract NFTResolverTest is Test {
     // Other profiles
     ////////////////////////////////////////////////////////////////////////
 
-    function test_contenthash() external view {
-        assertEq(abi.decode(_resolve("chonks.eth", abi.encodeCall(IContentHashResolver.contenthash, (0))), (bytes)), "");
+    function test_contenthash_unsupported() external {
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                NFTResolver.UnsupportedResolverProfile.selector, IContentHashResolver.contenthash.selector
+            )
+        );
+        _resolve("chonks.eth", abi.encodeCall(IContentHashResolver.contenthash, (0)));
     }
 
     function test_unsupportedProfile() external {

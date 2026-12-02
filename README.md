@@ -20,8 +20,7 @@ The owner registers an NFT collection under a label, e.g. `chonks`. The rest of 
 | `text("avatar")` | [ENSIP-12](https://docs.ens.domains/ensip/12) avatar: `eip155:1/erc721:<nft>/<token>`, or the on-chain SVG for CryptoPunks as `data:image/svg+xml;base64,...` |
 | `text("url")` | `tokenURI(token)` |
 | `text("description")` | `name()` of the collection |
-| `text("name")` | primary name of the holder (or collection), verified forward, resolved through the ENSv2 root |
-| `contenthash()` | empty |
+| `text("name")` | primary name of the holder (or collection) from the [UniversalResolver](https://docs.ens.domains/resolvers/universal) `reverse(addr, 60)`, or empty if that fails (e.g. offchain names) |
 
 Other profiles revert `UnsupportedResolverProfile(bytes4)`.
 

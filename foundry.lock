@@ -1,4 +1,7 @@
 {
+  "lib/ens-std": {
+    "rev": "64e332193d578bf31d8831b9075905dac28148f5"
+  },
   "lib/forge-std": {
     "tag": {
       "name": "v1.17.0",

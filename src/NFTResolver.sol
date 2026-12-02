@@ -2,18 +2,14 @@
 pragma solidity ^0.8.24;
 
 import {
-    ENSV2_MAINNET,
-    IRegistry,
-    LibResolution,
-    LibIntrospection,
+    UNIVERSAL_RESOLVER,
+    IUniversalResolver,
     NameCoder,
     IERC165,
     IExtendedResolver,
     IAddrResolver,
     IAddressResolver,
-    ITextResolver,
-    IContentHashResolver,
-    INameResolver
+    ITextResolver
 } from "ens-std/ENS.sol";
 import {Ownable} from "./Ownable.sol";
 
@@ -81,9 +77,6 @@ contract NFTResolver is Ownable, IERC165, IExtendedResolver {
 
     /// @dev Gas for each `ownerOf()` probe of a contract holder.
     uint256 internal constant UNWRAP_GAS_LIMIT = 100_000;
-
-    /// @notice The ENSv2 root registry, used to find primary names.
-    IRegistry public constant ROOT = ENSV2_MAINNET;
 
     /// @notice The NFT registered for a labelhash.
     mapping(bytes32 labelHash => address nft) public nfts;
@@ -234,18 +227,15 @@ contract NFTResolver is Ownable, IERC165, IExtendedResolver {
         return string.concat("eip155:", _toDecimal(block.chainid), "/erc721:0x", _toHex(target), "/", _toDecimal(token));
     }
 
-    /// @notice Get the verified primary name of `account`, or empty if none.
-    function primaryNameOf(address account) public view returns (string memory name) {
+    /// @notice Get the verified primary name of `account` from the UniversalResolver, or empty if none.
+    ///         Empty if resolution fails, eg. it requires an offchain lookup.
+    function primaryNameOf(address account) public view returns (string memory) {
         if (account == address(0)) return "";
-        bytes memory dns = abi.encodePacked(uint8(40), _toHex(account), "\x04addr\x07reverse\x00");
-        (, address resolver, bytes32 node,) = LibResolution.findResolver(ROOT, dns, 0);
-        name = _decodeString(_resolveWith(resolver, dns, abi.encodeCall(INameResolver.name, (node))));
-        if (!_isEncodable(bytes(name))) return "";
-        // forward verification
-        dns = NameCoder.encode(name);
-        (, resolver, node,) = LibResolution.findResolver(ROOT, dns, 0);
-        bytes memory v = _resolveWith(resolver, dns, abi.encodeCall(IAddrResolver.addr, (node)));
-        if (v.length < 32 || uint256(bytes32(v)) != uint160(account)) return "";
+        return _decodeString(
+            _staticcall(
+                address(UNIVERSAL_RESOLVER), abi.encodeCall(IUniversalResolver.reverse, (abi.encodePacked(account), 60))
+            )
+        );
     }
 
     /// @inheritdoc IExtendedResolver
@@ -261,8 +251,6 @@ contract NFTResolver is Ownable, IERC165, IExtendedResolver {
         } else if (selector == ITextResolver.text.selector) {
             (, string memory key) = abi.decode(data[4:], (bytes32, string));
             return abi.encode(_resolveText(nft, hasToken, token, keccak256(bytes(key))));
-        } else if (selector == IContentHashResolver.contenthash.selector) {
-            return abi.encode(new bytes(0));
         }
         revert UnsupportedResolverProfile(selector);
     }
@@ -334,15 +322,6 @@ contract NFTResolver is Ownable, IERC165, IExtendedResolver {
         if (!ok) v = "";
     }
 
-    /// @dev Call a resolver with ENSIP-10 semantics and return the raw result, or empty if it failed.
-    function _resolveWith(address resolver, bytes memory name, bytes memory data) internal view returns (bytes memory) {
-        if (resolver == address(0)) return "";
-        if (LibIntrospection.supportsInterface(resolver, type(IExtendedResolver).interfaceId)) {
-            return _decodeBytes(_staticcall(resolver, abi.encodeCall(IExtendedResolver.resolve, (name, data))));
-        }
-        return _staticcall(resolver, data);
-    }
-
     /// @dev Decode ABI-encoded `bytes`, or empty if malformed.
     function _decodeBytes(bytes memory v) internal pure returns (bytes memory ret) {
         if (v.length < 64) return ret;
@@ -383,20 +362,6 @@ contract NFTResolver is Ownable, IERC165, IExtendedResolver {
 
     function _isDigit(uint8 ch) internal pure returns (bool) {
         return ch >= 0x30 && ch <= 0x39;
-    }
-
-    /// @dev True if `NameCoder.encode(name)` won't revert and `name` is not empty.
-    function _isEncodable(bytes memory name) internal pure returns (bool) {
-        uint256 n = name.length;
-        uint256 start;
-        for (uint256 i; i <= n; ++i) {
-            if (i == n || name[i] == ".") {
-                uint256 size = i - start;
-                if (size == 0 || size > 255) return false;
-                start = i + 1;
-            }
-        }
-        return true;
     }
 
     /// @dev Lowercase hex without the `0x` prefix.

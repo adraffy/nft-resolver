@@ -61,3 +61,25 @@ contract Junk {
         }
     }
 }
+
+/// @dev UniversalResolver whose `reverse()` knows one address.
+contract MockUniversalResolver {
+    address public immutable account;
+    string public primary;
+
+    constructor(address account_, string memory primary_) {
+        account = account_;
+        primary = primary_;
+    }
+
+    function reverse(bytes calldata lookupAddress, uint256 coinType)
+        external
+        view
+        returns (string memory, address, address)
+    {
+        require(coinType == 60, "coinType");
+        if (keccak256(lookupAddress) == keccak256(abi.encodePacked(account))) return (primary, address(1), address(2));
+        if (lookupAddress.length == 20 && bytes20(lookupAddress) == bytes20(address(0xbad))) revert("mismatch");
+        return ("", address(0), address(2));
+    }
+}
