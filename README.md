@@ -4,7 +4,9 @@ On-chain ENS [Wildcard](https://docs.ens.domains/ensip/10) NFT Owner-tracking Re
 
 Mainnet Deployment: [`0x777d6040BF55F18e1d3A18E17AACF1f9c23a4ee7`](https://etherscan.io/address/0x777d6040BF55F18e1d3A18E17AACF1f9c23a4ee7) ⭐️ — [v1](./deployments/1/NFTResolver/v1.json)
 
-The owner registers an NFT collection under a label, e.g. `chonks`. The rest of the name is ignored, so any name can use this resolver:
+The owner registers an NFT collection under a label, e.g. `chonks`. The rest of the name is ignored, so any name can use this resolver.
+
+### Supported Names
 
 | Name | Resolves to |
 | --- | --- |
@@ -13,6 +15,8 @@ The owner registers an NFT collection under a label, e.g. `chonks`. The rest of 
 | `chonks123.*` | holder of token #123 |
 | `chonks-123.*` | holder of token #123 |
 | any other 2LD, e.g. `nft.eth`, `nope123.eth` | this resolver |
+
+### Supported Resolver Profiles
 
 | Record | Value |
 | --- | --- |
