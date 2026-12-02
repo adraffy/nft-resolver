@@ -4,8 +4,6 @@ On-chain ENS Wildcard NFT [Owner-tracking](https://discuss.ens.domains/t/nftreso
 
 Mainnet Deployment: [`0x777d6040BF55F18e1d3A18E17AACF1f9c23a4ee7`](https://etherscan.io/address/0x777d6040BF55F18e1d3A18E17AACF1f9c23a4ee7) ⭐️ — [v1](./deployments/1/NFTResolver/v1.json)
 
-The owner registers an NFT collection under a label, e.g. `chonks`. The rest of the name is ignored, so any name can use this resolver.
-
 ### Registrations
 
 Also in [registrations.json](./registrations.json).
@@ -31,7 +29,7 @@ Also in [registrations.json](./registrations.json).
 | `totem` | NFTotem | [`0x2f7BA9643E8083152dF22e0a477C7112D532837D`](https://etherscan.io/address/0x2f7BA9643E8083152dF22e0a477C7112D532837D) |
 | `flore` | The Florentines | [`0x31bbc8Af58717059A356fdeF3d4B04160906FEB1`](https://etherscan.io/address/0x31bbc8Af58717059A356fdeF3d4B04160906FEB1) |
 
-### Supported Names
+### Supported Name Formats
 
 | Name | Resolves to |
 | --- | --- |
