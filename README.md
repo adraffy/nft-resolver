@@ -6,8 +6,6 @@ Mainnet Deployment: [`0x777d6040BF55F18e1d3A18E17AACF1f9c23a4ee7`](https://ether
 
 ### Registrations
 
-Also in [registrations.json](./registrations.json).
-
 | Label | Collection | Address |
 | --- | --- | --- |
 | `moo` | Good Morning Cafe | [`0xE43D741e21d8Bf30545A88c46e4FF5681518eBad`](https://etherscan.io/address/0xE43D741e21d8Bf30545A88c46e4FF5681518eBad) |
@@ -28,6 +26,8 @@ Also in [registrations.json](./registrations.json).
 | `frens` | frENS | [`0x02e9b2389156Ee8Ed963B1341A69d5F54AdA4D82`](https://etherscan.io/address/0x02e9b2389156Ee8Ed963B1341A69d5F54AdA4D82) |
 | `totem` | NFTotem | [`0x2f7BA9643E8083152dF22e0a477C7112D532837D`](https://etherscan.io/address/0x2f7BA9643E8083152dF22e0a477C7112D532837D) |
 | `flore` | The Florentines | [`0x31bbc8Af58717059A356fdeF3d4B04160906FEB1`](https://etherscan.io/address/0x31bbc8Af58717059A356fdeF3d4B04160906FEB1) |
+
+<sub>Also in [registrations.json](./registrations.json).</sub>
 
 ### Supported Name Formats
 
