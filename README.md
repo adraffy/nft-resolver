@@ -8,7 +8,7 @@ The owner registers an NFT collection under a label, e.g. `chonks`. The rest of 
 
 ### Registrations
 
-Extracted from the legacy `NFTRegistered` events and registered on v1. Also in [registrations.json](./registrations.json).
+Also in [registrations.json](./registrations.json).
 
 | Label | Collection | Address |
 | --- | --- | --- |
@@ -30,14 +30,6 @@ Extracted from the legacy `NFTRegistered` events and registered on v1. Also in [
 | `frens` | frENS | [`0x02e9b2389156Ee8Ed963B1341A69d5F54AdA4D82`](https://etherscan.io/address/0x02e9b2389156Ee8Ed963B1341A69d5F54AdA4D82) |
 | `totem` | NFTotem | [`0x2f7BA9643E8083152dF22e0a477C7112D532837D`](https://etherscan.io/address/0x2f7BA9643E8083152dF22e0a477C7112D532837D) |
 | `flore` | The Florentines | [`0x31bbc8Af58717059A356fdeF3d4B04160906FEB1`](https://etherscan.io/address/0x31bbc8Af58717059A356fdeF3d4B04160906FEB1) |
-
-To register them on a new deployment:
-
-```sh
-cast send $RESOLVER "setNFTs(string[],address[])" \
-	"[$(jq -r 'keys_unsorted|join(",")' registrations.json)]" \
-	"[$(jq -r '[.[]]|join(",")' registrations.json)]"
-```
 
 ### Supported Names
 
